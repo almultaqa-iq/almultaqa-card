@@ -46,6 +46,7 @@
         <input type="checkbox" id="rConsent" checked>
         <span>أوافق يوصلني من الملتقى إشعارات بالعروض وهدية عيد الميلاد</span>
       </div>
+      <div class="ts" id="tsReg" style="margin-top:12px"></div>
       <button class="btn" type="submit" id="bReg">سجّل وخذ بطاقتك</button>
       <div class="err" id="eReg"></div>
     </form>
@@ -61,6 +62,7 @@
       <input id="sPhone" type="tel" inputmode="numeric" placeholder="07xxxxxxxxx" maxlength="14">
       <label for="sBirth">تاريخ الميلاد</label>
       <input id="sBirth" type="date">
+      <div class="ts" id="tsRes" style="margin-top:12px"></div>
       <button class="btn dark" type="submit" id="bRes">استرجع بطاقتي</button>
       <div class="err" id="eRes"></div>
     </form>
@@ -131,6 +133,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
+'use strict';
 const $ = id => document.getElementById(id);
 const CFG = window.MQ_CONFIG;
 let card = null;
@@ -138,8 +141,26 @@ const CUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 
 function show(v){ ['vLoading','vReg','vRestore','vCard'].forEach(x => $(x).classList.toggle('hidden', x !== v)); window.scrollTo(0,0); }
 function toast(msg, bad){ const t=$('toast'); t.textContent=msg; t.className='toast show'+(bad?' bad':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast',3200); }
-function busy(btn, on, label){ btn.disabled=on; if(on){btn._l=btn.textContent; btn.innerHTML='<span class="spinner"></span>';} else btn.textContent=label||btn._l; }
+function busy(btn, on, label){ btn.disabled=on; if(on){btn._l=btn.textContent; btn.textContent=''; const sp=document.createElement('span'); sp.className='spinner'; btn.appendChild(sp);} else btn.textContent=label||btn._l; }
 function digits(s){ return String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
+function num(n){ const v = Number(n); return isFinite(v) ? v : 0; }
+
+/* ---------- Cloudflare Turnstile (اختياري) ---------- */
+const TS = { reg:null, res:null };
+if (CFG.TURNSTILE_SITEKEY) {
+  window.onTsLoad = function(){
+    try {
+      TS.reg = turnstile.render('#tsReg', { sitekey: CFG.TURNSTILE_SITEKEY, action: 'register' });
+      TS.res = turnstile.render('#tsRes', { sitekey: CFG.TURNSTILE_SITEKEY, action: 'restore' });
+    } catch (e) { console.warn(e); }
+  };
+  const ts = document.createElement('script');
+  ts.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTsLoad';
+  ts.async = true; ts.defer = true; document.head.appendChild(ts);
+}
+function tsToken(k){ try { return TS[k] != null && window.turnstile ? (turnstile.getResponse(TS[k]) || '') : ''; } catch(e){ return ''; } }
+function tsReset(k){ try { if (TS[k] != null && window.turnstile) turnstile.reset(TS[k]); } catch(e){} }
+function tsMissing(k){ return !!CFG.TURNSTILE_SITEKEY && !tsToken(k); }
 const today = new Date().toISOString().slice(0,10);
 ['rBirth','sBirth','eBirth'].forEach(id => $(id).max = today);
 
@@ -150,9 +171,13 @@ $('fReg').onsubmit = async e => {
   if (d.name.length < 2) return $('eReg').textContent='اكتب اسمك';
   if (!/^0?7\d{9}$/.test(d.phone.replace(/\D/g,'').replace(/^964/,''))) return $('eReg').textContent='رقم الهاتف غير صحيح';
   if (!d.birth) return $('eReg').textContent='اختار تاريخ ميلادك';
+  if ($('bReg').disabled) return;
+  if (tsMissing('reg')) return $('eReg').textContent='كمّل تحقق الأمان أولاً';
+  d.turnstile = tsToken('reg');
   busy($('bReg'), true);
   const r = await mqApi(d);
   busy($('bReg'), false);
+  tsReset('reg');
   if (r.ok) { saveToken(r.token); render(r.card); toast('أهلاً بيك بالملتقى، بطاقتك جاهزة'); }
   else if (r.code === 'EXISTS') { $('sPhone').value=$('rPhone').value; $('sBirth').value=$('rBirth').value; show('vRestore'); $('eRes').textContent=r.error; }
   else $('eReg').textContent = r.error;
@@ -160,15 +185,22 @@ $('fReg').onsubmit = async e => {
 
 $('fRes').onsubmit = async e => {
   e.preventDefault(); $('eRes').textContent='';
+  if ($('bRes').disabled) return;
+  const phone = digits($('sPhone').value).replace(/\D/g,''), birth = $('sBirth').value;
+  if (!/^(964|0)?7\d{9}$/.test(phone)) return $('eRes').textContent='رقم الهاتف غير صحيح';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) return $('eRes').textContent='اختار تاريخ ميلادك';
+  if (tsMissing('res')) return $('eRes').textContent='كمّل تحقق الأمان أولاً';
   busy($('bRes'), true);
-  const r = await mqApi({ action:'restore', phone:digits($('sPhone').value), birth:$('sBirth').value });
+  const r = await mqApi({ action:'restore', phone, birth, turnstile: tsToken('res') });
   busy($('bRes'), false);
+  tsReset('res');
   if (r.ok) { saveToken(r.token); render(r.card); toast('رجعت بطاقتك'); }
   else $('eRes').textContent = r.error;
 };
 
-function saveToken(t){ try{ localStorage.setItem('mq_token', t); }catch(e){} }
-function getToken(){ try{ return localStorage.getItem('mq_token'); }catch(e){ return null; } }
+// رمز البطاقة: يحدد بطاقة الزبون فقط (ما يعطي أي صلاحية موظف)، والسيرفر يتحقق منه بكل طلب
+function saveToken(t){ if (typeof t !== 'string' || !/^t[0-9a-f]{32}$/.test(t)) return; try{ localStorage.setItem('mq_token', t); }catch(e){} }
+function getToken(){ try{ const t = localStorage.getItem('mq_token'); return t && /^t[0-9a-f]{32}$/.test(t) ? t : null; }catch(e){ return null; } }
 function logout(){ if(!confirm('أكيد تريد تطلع؟ تكدر ترجعها برقمك وتاريخ ميلادك.')) return; localStorage.removeItem('mq_token'); card=null; show('vReg'); }
 
 async function loadCard(silent){
@@ -177,12 +209,12 @@ async function loadCard(silent){
   if (!silent && !card) show('vLoading');
   const r = await mqApi({ action:'card', token:t });
   if (r.ok) render(r.card);
-  else if (r.code === 'NO_CARD') { localStorage.removeItem('mq_token'); show('vReg'); }
+  else if (r.code === 'NO_CARD' || r.code === 'BAD_INPUT') { try{ localStorage.removeItem('mq_token'); }catch(e){} show('vReg'); }
   else if (!card) { show('vReg'); $('eReg').textContent = r.error; }
 }
 
 /* ---------- عرض البطاقة ---------- */
-function fmtDM(ymd){ const p=ymd.split('-'); return p[2]+'/'+p[1]; }
+function fmtDM(ymd){ const p=String(ymd||'').split('-'); return p.length===3 ? p[2]+'/'+p[1] : ''; }
 
 function render(c){
   const first = !card;
@@ -191,7 +223,7 @@ function render(c){
   $('cId').textContent = c.id;
   $('cLvl').textContent = c.phase === 'points' ? 'عضو نقاط' : 'بطاقة الأختام';
   $('cFav').textContent = c.fav || '—';
-  $('cVisits').textContent = c.visits;
+  $('cVisits').textContent = num(c.visits);
   $('cBirth').textContent = c.birth || '';
   $('cEditBirth').classList.toggle('hidden', !c.canEditBirth);
 
@@ -201,30 +233,34 @@ function render(c){
   $('cPointsBox').classList.toggle('hidden', isStamps);
   if (isStamps) {
     let h = '';
-    for (let i = 1; i <= c.goal; i++) h += i <= c.stamps ? '<div class="st on">'+CUP+'</div>' : '<div class="st">'+i+'</div>';
+    const goal = Math.min(50, num(c.goal)), st = num(c.stamps);
+    for (let i = 1; i <= goal; i++) h += i <= st ? '<div class="st on">'+CUP+'</div>' : '<div class="st">'+i+'</div>';
     h += '<div class="st free'+(c.freeReady?' ready':'')+'">مجاني</div>';
     $('cStamps').innerHTML = h;
-    const left = c.goal - c.stamps;
+    const left = goal - st;
     $('cProg').innerHTML = c.freeReady ? '<b>مشروبك المجاني جاهز</b>، بلّغ الكاشير بطلبك الجاي'
-      : c.stamps === 0 ? 'أول ختم ينضاف مع أول طلب'
+      : st === 0 ? 'أول ختم ينضاف مع أول طلب'
       : 'باقيلك <b>'+left+'</b> '+(left===1?'ختم':'أختام')+' وتشرب العاشر علينا';
   } else {
-    $('cPts').textContent = c.points.toLocaleString('en');
-    $('cPtsRule').textContent = 'كل 1,000 دينار = '+c.pointsPer1000+' '+(c.pointsPer1000===1?'نقطة':'نقاط');
-    $('cRewards').innerHTML = c.rewards.map(r => {
-      const pct = Math.min(100, Math.round(c.points / r.points * 100));
-      const ok = c.points >= r.points;
-      return '<div class="rw" style="display:block"><div style="display:flex;justify-content:space-between"><span>'+esc(r.name)+'</span><b style="color:'+(ok?'var(--olive)':'var(--muted)')+'">'+(ok?'جاهزة':r.points+' نقطة')+'</b></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
+    const pts = num(c.points), ppk = num(c.pointsPer1000);
+    $('cPts').textContent = pts.toLocaleString('en');
+    $('cPtsRule').textContent = 'كل 1,000 دينار = '+ppk+' '+(ppk===1?'نقطة':'نقاط');
+    $('cRewards').innerHTML = (Array.isArray(c.rewards) ? c.rewards : []).map(r => {
+      const need = Math.max(1, num(r.points));
+      const pct = Math.min(100, Math.round(pts / need * 100));
+      const ok = pts >= need;
+      return '<div class="rw" style="display:block"><div style="display:flex;justify-content:space-between"><span>'+esc(r.name)+'</span><b style="color:'+(ok?'var(--olive)':'var(--muted)')+'">'+(ok?'جاهزة':need+' نقطة')+'</b></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
     }).join('');
   }
 
   // عيد الميلاد
   const b = c.birthday; let bh = '';
   if (b && b.available) {
+    const du = num(b.daysUntil);
     const when = b.isToday ? 'كل عام وانت بخير، اليوم عيد ميلادك'
-      : b.daysUntil > 0 ? 'عيد ميلادك بعد '+days(b.daysUntil)
-      : 'عيد ميلادك كان قبل '+days(-b.daysUntil)+'، وهديتك بعدها موجودة';
-    bh = '<div class="banner bday"><b>'+when+'</b>هديتك خصم '+b.percent+'% على طلبك، صالحة لغاية '+fmtDM(b.validUntil)+'. بلّغ الكاشير قبل الحساب.</div>';
+      : du > 0 ? 'عيد ميلادك بعد '+days(du)
+      : 'عيد ميلادك كان قبل '+days(-du)+'، وهديتك بعدها موجودة';
+    bh = '<div class="banner bday"><b>'+esc(when)+'</b>هديتك خصم '+num(b.percent)+'% على طلبك، صالحة لغاية '+esc(fmtDM(String(b.validUntil||'')))+'. بلّغ الكاشير قبل الحساب.</div>';
   } else if (b && b.used && b.inWindow) {
     bh = '<div class="banner ok">استخدمت هدية عيد ميلادك هذي السنة. كل عام وانت بخير.</div>';
   }
@@ -233,7 +269,9 @@ function render(c){
   // QR
   if (first || $('qr').dataset.id !== c.id) {
     $('qr').innerHTML = ''; $('qr').dataset.id = c.id;
-    $('qr').innerHTML = qrSvg('ALMQ:'+c.id, 190) + '<div style="font-weight:700;letter-spacing:2px;margin-top:6px;direction:ltr">'+c.id+'</div>';
+    $('qr').innerHTML = /^MQ\d+$/.test(String(c.id)) ? qrSvg('ALMQ:'+c.id, 190) : '';
+    const idEl = document.createElement('div'); idEl.style.cssText = 'font-weight:700;letter-spacing:2px;margin-top:6px;direction:ltr';
+    idEl.textContent = c.id; $('qr').appendChild(idEl);
   }
   show('vCard');
   pushLogin();
@@ -247,7 +285,7 @@ function qrSvg(text, size){
     .replace('fill="white"', 'fill="#FEF9EE"').replace('fill="black"', 'fill="#292522"');
 }
 function days(n){ return n===1?'يوم واحد':n===2?'يومين':n<=10?n+' أيام':n+' يوم'; }
-function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
 
 /* ---------- تعديل الميلاد ---------- */
 function toggleEdit(){ $('editBox').classList.toggle('hidden'); $('eBirth').value = card.birth; }
@@ -255,7 +293,11 @@ async function saveBirth(){
   const v = $('eBirth').value;
   if (!v || v === card.birth) return $('eEdit').textContent='اختار التاريخ الصحيح';
   if (!confirm('التعديل مسموح مرة وحدة فقط. متأكد إن '+v+' هو تاريخ ميلادك؟')) return;
+  const btn = document.querySelector('#editBox .btn');
+  if (btn.disabled) return;
+  busy(btn, true);
   const r = await mqApi({ action:'updateBirth', token:getToken(), birth:v });
+  busy(btn, false);
   if (r.ok) { render(r.card); toast('انحفظ التاريخ'); } else $('eEdit').textContent = r.error;
 }
 
@@ -285,7 +327,7 @@ if (CFG.ONESIGNAL_APP_ID) {
   });
 }
 
-function pushLogin(){ if (OS && card) { try { OS.login(card.id); } catch(e){} } }
+function pushLogin(){ if (OS && card && /^MQ\d+$/.test(String(card.id))) { try { OS.login(String(card.id)); } catch(e){} } }
 
 function pushUI(){
   const box = $('cPush');

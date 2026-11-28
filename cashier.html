@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <title>كاشير الملتقى - بطاقة الولاء</title>
 <meta name="theme-color" content="#292522">
 <link rel="icon" href="icon-192.png">
@@ -32,6 +33,12 @@
   .stat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .stat div{background:var(--cream);border-radius:14px;padding:14px;text-align:center}
   .stat b{display:block;font-size:26px;color:var(--coral)}
+  .who{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-bottom:12px}
+  .who b{color:var(--ink)}
+  .emp{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .emp:last-child{border-bottom:0}
+  .emp .ac{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .emp .ac button{margin:0;padding:6px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -44,22 +51,25 @@
 
   <!-- الدخول -->
   <section class="sheet" id="vLogin">
-    <h1>دخول الكاشير</h1>
-    <p class="sub">اكتب رمز الكاشير واسمك.</p>
-    <label for="lStaff">اسم الموظف</label>
-    <input id="lStaff" maxlength="30" placeholder="مثلاً: أحمد">
-    <label for="lPin">الرمز</label>
-    <input id="lPin" type="password" inputmode="numeric" class="num" maxlength="8">
-    <button class="btn dark" id="bLogin">دخول</button>
-    <div class="err" id="eLogin"></div>
+    <h1>دخول الموظف</h1>
+    <p class="sub">اكتب اسمك أو رقم الموظف، ورمزك الشخصي.</p>
+    <form id="fLogin" novalidate>
+      <label for="lStaff">اسم الموظف أو رقمه</label>
+      <input id="lStaff" maxlength="30" autocomplete="username" placeholder="مثلاً: أحمد أو E101">
+      <label for="lPin">الرمز</label>
+      <input id="lPin" type="password" inputmode="numeric" class="num" maxlength="8" autocomplete="current-password">
+      <button class="btn dark" type="submit" id="bLogin">دخول</button>
+      <div class="err" id="eLogin"></div>
+    </form>
   </section>
 
   <!-- الشغل -->
   <section class="hidden" id="vMain" style="margin-top:-44px">
     <div class="sheet">
-      <div class="tabs">
+      <div class="who"><span>أهلاً <b id="meName"></b> · <span id="meRole"></span></span><button class="link" id="bLogout" style="margin:0;font-size:13px">تسجيل خروج</button></div>
+      <div class="tabs" id="tabs">
         <button class="on" data-t="tCash">الزبائن</button>
-        <button data-t="tAdmin">الإدارة</button>
+        <button data-t="tAdmin" id="tabAdmin" class="hidden">الإدارة</button>
       </div>
 
       <div id="tCash">
@@ -67,7 +77,7 @@
         <div id="reader" class="hidden"></div>
         <button class="btn ghost sm hidden" id="bStop">إيقاف الكاميرا</button>
         <div class="row" style="margin-top:12px">
-          <input id="q" type="tel" inputmode="numeric" placeholder="رقم الهاتف أو العضوية" style="flex:3">
+          <input id="q" type="tel" inputmode="numeric" maxlength="20" placeholder="رقم الهاتف أو العضوية" style="flex:3">
           <button class="btn dark sm" id="bFind" style="margin:0;flex:1">بحث</button>
         </div>
         <div class="err" id="eFind"></div>
@@ -75,8 +85,8 @@
 
       <div id="tAdmin" class="hidden">
         <div id="adminLogin">
-          <label for="aPin">رمز الإدارة</label>
-          <input id="aPin" type="password" inputmode="numeric" class="num" maxlength="8">
+          <label for="aPin">أكّد رمزك الشخصي للدخول للإدارة</label>
+          <input id="aPin" type="password" inputmode="numeric" class="num" maxlength="8" autocomplete="current-password">
           <button class="btn dark" id="bAdmin">دخول</button>
           <div class="err" id="eAdmin"></div>
         </div>
@@ -100,6 +110,18 @@
             <textarea id="nBody" rows="3" maxlength="180" placeholder="مثلاً: احجز مكانك بالملتقى، الشاشة جاهزة من الساعة 9."></textarea>
             <button class="btn" id="bSend">أرسل الإشعار</button>
             <div class="err" id="eSend"></div>
+          </div>
+          <div class="box">
+            <h3>الموظفين</h3>
+            <div id="empList" class="muted"></div>
+            <label for="nEmpName" style="margin-top:12px">موظف جديد: الاسم</label>
+            <input id="nEmpName" maxlength="30" autocomplete="off">
+            <label for="nEmpRole">الصلاحية</label>
+            <select id="nEmpRole"><option value="cashier">كاشير</option><option value="admin">مدير</option></select>
+            <label for="nEmpPin">الرمز (6 إلى 8 أرقام)</label>
+            <input id="nEmpPin" type="password" inputmode="numeric" class="num" maxlength="8" autocomplete="new-password">
+            <button class="btn olive" id="bAddEmp">أضف الموظف</button>
+            <div class="err" id="eEmp"></div>
           </div>
         </div>
       </div>
@@ -132,9 +154,9 @@
         </div>
         <div id="xStampForm">
           <label>المشروب (اختياري)</label>
-          <input list="drinks" class="drink" placeholder="اكتب أو اختار">
+          <input list="drinks" class="drink" maxlength="40" placeholder="اكتب أو اختار">
           <label>مبلغ الفاتورة (اختياري)</label>
-          <input class="num amount" inputmode="numeric" placeholder="مثلاً 6000">
+          <input class="num amount" inputmode="numeric" maxlength="9" placeholder="مثلاً 6000">
           <button class="btn" data-op="stamp" id="bStamp">أضف ختم</button>
           <div class="muted" id="xCool" style="text-align:center;margin-top:6px"></div>
         </div>
@@ -144,10 +166,10 @@
       <div id="xPointsBox" class="box hidden">
         <h3>النقاط: <span id="xPts" style="color:var(--coral)"></span></h3>
         <label>مبلغ الفاتورة</label>
-        <input class="num amount" id="ptsAmount" inputmode="numeric" placeholder="مثلاً 8000">
+        <input class="num amount" id="ptsAmount" inputmode="numeric" maxlength="9" placeholder="مثلاً 8000">
         <div class="muted" id="ptsPreview"></div>
         <label>المشروب (اختياري)</label>
-        <input list="drinks" class="drink" placeholder="اكتب أو اختار">
+        <input list="drinks" class="drink" maxlength="40" placeholder="اكتب أو اختار">
         <button class="btn" data-op="addPoints">أضف النقاط</button>
         <div id="xRewards" style="margin-top:10px"></div>
       </div>
@@ -162,48 +184,93 @@
 <div class="toast" id="toast"></div>
 
 <script>
+'use strict';
 const $ = id => document.getElementById(id);
-let PIN = sessionStorage.getItem('mq_pin') || '';
-let STAFF = localStorage.getItem('mq_staff') || '';
-let ADMIN = '';
-let cur = null, rewards = [], pointsPer1000 = 1, scanner = null;
+// الجلسة: رمز عشوائي من السيرفر. المتصفح ما يقرر أي صلاحية؛ السيرفر يتحقق بكل طلب.
+let TOKEN = '';
+try { TOKEN = sessionStorage.getItem('mq_sess') || ''; } catch (e) {}
+let ME = null;            // {id, name, role} من السيرفر — للعرض فقط
+let cur = null, rewards = [], pointsPer1000 = 1, scanner = null, goal = 9;
+const MAX_AMOUNT = 5000000;
 
-function toast(msg, bad){ const t=$('toast'); t.textContent=msg; t.className='toast show'+(bad?' bad':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast',3500); }
+function toast(msg, bad){ const t=$('toast'); t.textContent=String(msg||''); t.className='toast show'+(bad?' bad':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast',3500); }
 function digits(s){ return String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g,''); }
 function money(n){ return Number(n||0).toLocaleString('en'); }
-function esc(s){ const d=document.createElement('div'); d.textContent=s==null?'':s; return d.innerHTML; }
-async function busy(btn, fn){ const l=btn.innerHTML; btn.disabled=true; btn.innerHTML='<span class="spinner"></span>'; try{ return await fn(); } finally { btn.disabled=false; btn.innerHTML=l; } }
+function el(tag, attrs, text){ const e=document.createElement(tag); if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else e.setAttribute(k, attrs[k]); } if(text!=null) e.textContent=String(text); return e; }
+// زر مشغول: يمنع الضغط المتكرر ويعرض مؤشر تحميل
+async function busy(btn, fn){
+  if (btn.dataset.busy) return { ok:false, error:'', code:'BUSY_UI' };
+  btn.dataset.busy='1'; const kids=Array.from(btn.childNodes); btn.disabled=true;
+  btn.textContent=''; btn.appendChild(el('span',{class:'spinner'}));
+  try { return await fn(); } finally { btn.textContent=''; kids.forEach(k=>btn.appendChild(k)); btn.disabled=false; delete btn.dataset.busy; }
+}
+function setToken(t){ TOKEN=t||''; try{ if(TOKEN) sessionStorage.setItem('mq_sess',TOKEN); else sessionStorage.removeItem('mq_sess'); }catch(e){} }
+function api(data){ return mqApi(Object.assign({ token: TOKEN }, data)); }
+
+// معالجة موحّدة للأخطاء الأمنية. ترجع true إذا انعالج الخطأ.
+function handleAuthErr(r, where){
+  if (r.code === 'AUTH') { relogin(r.error); return true; }
+  if (r.code === 'ELEVATE') { showAdminLogin(r.error); return true; }
+  if (r.code === 'FORBIDDEN') { toast(r.error, true); return true; }
+  return false;
+}
 
 /* ---------- الدخول ---------- */
-$('lStaff').value = STAFF;
-$('bLogin').onclick = () => busy($('bLogin'), async () => {
+try { $('lStaff').value = localStorage.getItem('mq_staff') || ''; } catch(e) {}
+$('fLogin').onsubmit = e => { e.preventDefault(); busy($('bLogin'), async () => {
   $('eLogin').textContent='';
-  const staff = $('lStaff').value.trim(), pin = digits($('lPin').value);
-  if (!staff) return $('eLogin').textContent='اكتب اسمك';
-  const r = await mqApi({ action:'login', pin });
+  const user = $('lStaff').value.trim(), pin = digits($('lPin').value);
+  if (!user) return $('eLogin').textContent='اكتب اسمك أو رقمك';
+  if (pin.length < 4) return $('eLogin').textContent='اكتب الرمز';
+  const r = await mqApi({ action:'login', user, pin });
+  $('lPin').value = '';
   if (!r.ok) return $('eLogin').textContent = r.error;
-  PIN = pin; STAFF = staff;
-  sessionStorage.setItem('mq_pin', pin); localStorage.setItem('mq_staff', staff);
+  try { localStorage.setItem('mq_staff', user); } catch(e) {}
+  setToken(r.token);
   start(r);
-});
+}); };
+
 async function autoLogin(){
-  if (!PIN) return;
-  const r = await mqApi({ action:'login', pin:PIN });
-  if (r.ok) start(r); else { sessionStorage.removeItem('mq_pin'); PIN=''; }
+  if (!TOKEN) return;
+  const r = await api({ action:'session' });
+  if (r.ok) start(r); else if (r.code === 'AUTH' || r.code === 'BAD_INPUT') setToken('');
 }
+
 function start(r){
-  rewards = r.rewards || [];
-  $('drinks').innerHTML = (r.drinks||[]).map(d => '<option value="'+esc(d)+'">').join('');
+  ME = r.employee || null;
+  rewards = Array.isArray(r.rewards) ? r.rewards : [];
+  goal = Number(r.goal) || 9;
+  const dl = $('drinks'); dl.textContent='';
+  (Array.isArray(r.drinks) ? r.drinks : []).forEach(d => dl.appendChild(el('option',{value:String(d)})));
+  $('meName').textContent = ME ? ME.name : '';
+  $('meRole').textContent = ME && ME.role === 'admin' ? 'مدير' : 'كاشير';
+  // إظهار تبويب الإدارة شكلي فقط؛ السيرفر يرفض أي عملية إدارية لغير المدير
+  $('tabAdmin').classList.toggle('hidden', !(ME && ME.role === 'admin'));
+  showAdminLogin('');
   $('vLogin').classList.add('hidden'); $('vMain').classList.remove('hidden');
 }
 
-/* ---------- التبويبات ---------- */
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['tCash','tAdmin'].forEach(t => $(t).classList.toggle('hidden', t !== b.dataset.t));
-  $('cust').classList.toggle('hidden', b.dataset.t !== 'tCash' || !cur);
-  if (b.dataset.t !== 'tCash') stopScan();
+function relogin(msg){
+  setToken(''); ME=null; cur=null; stopScan();
+  $('cust').classList.add('hidden');
+  $('vMain').classList.add('hidden'); $('vLogin').classList.remove('hidden');
+  $('eLogin').textContent = msg || '';
+  selectTab('tCash');
+}
+
+$('bLogout').onclick = () => busy($('bLogout'), async () => {
+  if (TOKEN) await api({ action:'logout' });
+  relogin('');
 });
+
+/* ---------- التبويبات ---------- */
+function selectTab(t){
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  ['tCash','tAdmin'].forEach(x => $(x).classList.toggle('hidden', x !== t));
+  $('cust').classList.toggle('hidden', t !== 'tCash' || !cur);
+  if (t !== 'tCash') stopScan();
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => selectTab(b.dataset.t));
 
 /* ---------- المسح والبحث ---------- */
 $('bScan').onclick = async () => {
@@ -224,22 +291,26 @@ $('q').onkeydown = e => { if (e.key === 'Enter') find($('q').value); };
 
 async function find(q){
   $('eFind').textContent='';
-  q = String(q||'').trim();
+  q = String(q||'').trim().slice(0, 60);
   if (!q) return $('eFind').textContent='اكتب رقم الهاتف أو امسح البطاقة';
-  const r = await busy($('bFind'), () => mqApi({ action:'lookup', pin:PIN, q }));
-  if (!r.ok) { if (r.code==='BAD_PIN'||r.code==='LOCKED') return relogin(r.error); $('cust').classList.add('hidden'); cur=null; return $('eFind').textContent = r.error; }
+  const r = await busy($('bFind'), () => api({ action:'lookup', q }));
+  if (r.code === 'BUSY_UI') return;
+  if (!r.ok) {
+    if (handleAuthErr(r)) return;
+    $('cust').classList.add('hidden'); cur=null;
+    return $('eFind').textContent = r.error;
+  }
   showCust(r.customer);
   $('q').value='';
 }
-function relogin(msg){ sessionStorage.removeItem('mq_pin'); PIN=''; $('vMain').classList.add('hidden'); $('vLogin').classList.remove('hidden'); $('eLogin').textContent=msg; }
 
-/* ---------- عرض الزبون ---------- */
+/* ---------- عرض الزبون (بدون innerHTML لبيانات المستخدم) ---------- */
 function showCust(c){
   cur = c;
-  pointsPer1000 = c.pointsPer1000 || 1;
+  pointsPer1000 = Number(c.pointsPer1000) || 1;
   $('cust').classList.remove('hidden');
   $('xName').textContent = c.name; $('xId').textContent = c.id;
-  $('xPhone').textContent = c.phone; $('xVisits').textContent = c.visits;
+  $('xPhone').textContent = c.phone; $('xVisits').textContent = Number(c.visits)||0;
   $('xFav').textContent = c.fav || '—'; $('xLast').textContent = c.lastVisit || 'أول زيارة';
   const isStamps = c.phase !== 'points';
   $('xPhase').textContent = isStamps ? 'أختام' : 'نقاط';
@@ -250,37 +321,47 @@ function showCust(c){
   $('ptsPreview').textContent = '';
 
   if (isStamps) {
-    let h=''; for (let i=1;i<=c.goal;i++) h += '<div class="st'+(i<=c.stamps?' on':'')+'">'+(i<=c.stamps?'✓':i)+'</div>';
-    h += '<div class="st free'+(c.freeReady?' ready':'')+'">مجاني</div>';
-    $('xStamps').innerHTML = h;
-    $('xStampTxt').textContent = c.stamps + ' / ' + c.goal;
+    const g = Math.min(50, Number(c.goal)||0), s = Number(c.stamps)||0;
+    const box = $('xStamps'); box.textContent='';
+    for (let i=1;i<=g;i++) box.appendChild(el('div',{class:'st'+(i<=s?' on':'')}, i<=s?'✓':i));
+    box.appendChild(el('div',{class:'st free'+(c.freeReady?' ready':'')}, 'مجاني'));
+    $('xStampTxt').textContent = s + ' / ' + g;
     $('xFreeBox').classList.toggle('hidden', !c.freeReady);
-    $('xStampForm').classList.toggle('hidden', c.freeReady);
-    $('bStamp').disabled = c.cooldownMin > 0;
-    $('xCool').textContent = c.cooldownMin > 0 ? 'انضاف ختم قبل شوية، الختم الجاي بعد ' + (c.cooldownMin>=60 ? Math.floor(c.cooldownMin/60)+' ساعة'+(c.cooldownMin%60?' و'+(c.cooldownMin%60)+' دقيقة':'') : c.cooldownMin+' دقيقة') : '';
+    $('xStampForm').classList.toggle('hidden', !!c.freeReady);
+    const cool = Number(c.cooldownMin)||0;
+    $('bStamp').disabled = cool > 0;
+    $('xCool').textContent = cool > 0 ? 'انضاف ختم قبل شوية، الختم الجاي بعد ' + (cool>=60 ? Math.floor(cool/60)+' ساعة'+(cool%60?' و'+(cool%60)+' دقيقة':'') : cool+' دقيقة') : '';
   } else {
     $('xPts').textContent = money(c.points);
-    $('xRewards').innerHTML = (c.rewards||rewards).map(r =>
-      '<button class="btn sm '+(c.points>=r.points?'olive':'ghost')+'" data-op="redeemPoints" data-reward="'+r.i+'" data-confirm="1" '+(c.points>=r.points?'':'disabled')+'>استبدال: '+esc(r.name)+' ('+r.points+' نقطة)</button>'
-    ).join('');
+    const box = $('xRewards'); box.textContent='';
+    (Array.isArray(c.rewards) ? c.rewards : rewards).forEach(r => {
+      const ok = Number(c.points) >= Number(r.points);
+      const b = el('button', {class:'btn sm '+(ok?'olive':'ghost'), 'data-op':'redeemPoints', 'data-reward':String(Number(r.i)||0), 'data-confirm':'1'},
+        'استبدال: '+r.name+' ('+Number(r.points)+' نقطة)');
+      if (!ok) b.disabled = true;
+      box.appendChild(b);
+    });
   }
 
   // عيد الميلاد
-  const b = c.birthday; let bh = '';
+  const b = c.birthday, bx = $('xBday'); bx.textContent='';
   if (b && b.available) {
-    bh = '<div class="box" style="border-color:var(--coral)"><h3 style="color:var(--coral)">هدية عيد الميلاد: خصم '+b.percent+'%</h3>'
-       + '<div class="muted">'+(b.isToday?'عيد ميلاده اليوم':b.daysUntil>0?'عيد ميلاده بعد '+b.daysUntil+' يوم':'عيد ميلاده قبل '+(-b.daysUntil)+' يوم')+' · صالحة لغاية '+b.validUntil+'</div>'
-       + '<label>مبلغ الفاتورة قبل الخصم</label><input class="num amount" id="bdAmount" inputmode="numeric" placeholder="مثلاً 12000">'
-       + '<div class="muted" id="bdPreview"></div>'
-       + '<button class="btn" data-op="redeemBirthday" data-confirm="1">طبّق خصم الميلاد</button></div>';
+    const pct = Number(b.percent)||0, du = Number(b.daysUntil)||0;
+    const box = el('div',{class:'box',style:'border-color:var(--coral)'});
+    box.appendChild(el('h3',{style:'color:var(--coral)'}, 'هدية عيد الميلاد: خصم '+pct+'%'));
+    box.appendChild(el('div',{class:'muted'}, (b.isToday?'عيد ميلاده اليوم':du>0?'عيد ميلاده بعد '+du+' يوم':'عيد ميلاده قبل '+(-du)+' يوم')+' · صالحة لغاية '+String(b.validUntil||'')));
+    box.appendChild(el('label',null,'مبلغ الفاتورة قبل الخصم'));
+    const inp = el('input',{class:'num amount',id:'bdAmount',inputmode:'numeric',maxlength:'9',placeholder:'مثلاً 12000'}); box.appendChild(inp);
+    const pv = el('div',{class:'muted',id:'bdPreview'}); box.appendChild(pv);
+    box.appendChild(el('button',{class:'btn','data-op':'redeemBirthday','data-confirm':'1'},'طبّق خصم الميلاد'));
+    bx.appendChild(box);
+    inp.oninput = e => {
+      const a = Number(digits(e.target.value)); const d = Math.round(a*pct/100/250)*250;
+      pv.textContent = a ? 'الخصم تقريباً '+money(d)+' · يدفع '+money(a-d) : '';
+    };
   } else if (b && b.used && b.inWindow) {
-    bh = '<div class="banner ok">هدية الميلاد استُخدمت هذي السنة.</div>';
+    bx.appendChild(el('div',{class:'banner ok'},'هدية الميلاد استُخدمت هذي السنة.'));
   }
-  $('xBday').innerHTML = bh;
-  if ($('bdAmount')) $('bdAmount').oninput = e => {
-    const a = Number(digits(e.target.value)); const d = Math.round(a*b.percent/100/250)*250;
-    $('bdPreview').textContent = a ? 'الخصم تقريباً '+money(d)+' · يدفع '+money(a-d) : '';
-  };
   $('cust').scrollIntoView({ behavior:'smooth', block:'start' });
 }
 
@@ -292,21 +373,30 @@ $('ptsAmount').oninput = e => {
 /* ---------- العمليات ---------- */
 document.addEventListener('click', async e => {
   const btn = e.target.closest('[data-op]');
-  if (!btn || !cur) return;
-  // تأكيد بضغطتين للعمليات الحساسة
+  if (!btn || !cur || btn.disabled || btn.dataset.busy) return;
+  // تأكيد بضغطتين للعمليات الحساسة (واجهة فقط؛ الحماية الفعلية بالسيرفر)
   if (btn.dataset.confirm && !btn.dataset.armed) {
-    btn.dataset.armed = '1'; btn._txt = btn.innerHTML; btn.innerHTML = 'اضغط مرة ثانية للتأكيد'; btn.classList.add('confirm');
-    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.innerHTML = btn._txt; btn.classList.remove('confirm'); } }, 4000);
+    btn.dataset.armed = '1'; btn._txt = btn.textContent; btn.textContent = 'اضغط مرة ثانية للتأكيد'; btn.classList.add('confirm');
+    setTimeout(() => { if (btn.isConnected && btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn._txt; btn.classList.remove('confirm'); } }, 4000);
     return;
   }
-  delete btn.dataset.armed; if (btn._txt) { btn.innerHTML = btn._txt; btn.classList.remove('confirm'); }
+  if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn._txt; btn.classList.remove('confirm'); }
   const scope = btn.closest('.box') || $('cust');
   const amountEl = scope.querySelector('.amount'), drinkEl = scope.querySelector('.drink');
-  const req = { action:btn.dataset.op, pin:PIN, staff:STAFF, id:cur.id,
-    amount: amountEl ? digits(amountEl.value) : '', drink: drinkEl ? drinkEl.value.trim() : '', reward: btn.dataset.reward };
-  if ((req.action==='addPoints' || req.action==='redeemBirthday') && !req.amount) return toast('اكتب مبلغ الفاتورة', true);
-  const r = await busy(btn, () => mqApi(req));
-  if (!r.ok) { if (r.code==='BAD_PIN'||r.code==='LOCKED') return relogin(r.error); return toast(r.error, true); }
+  const amount = amountEl ? digits(amountEl.value) : '';
+  const req = { action:btn.dataset.op, ref:cur.ref };
+  if (amountEl) req.amount = amount;
+  if (drinkEl) req.drink = drinkEl.value.trim().slice(0, 40);
+  if (btn.dataset.reward != null) req.reward = btn.dataset.reward;
+  if ((req.action==='addPoints' || req.action==='redeemBirthday') && !amount) return toast('اكتب مبلغ الفاتورة', true);
+  if (amount && Number(amount) > MAX_AMOUNT) return toast('المبلغ كبير. تأكد منه', true);
+  const r = await busy(btn, () => api(req));
+  if (r.code === 'BUSY_UI') return;
+  if (!r.ok) {
+    if (handleAuthErr(r)) return;
+    if (r.code === 'REF') { cur=null; $('cust').classList.add('hidden'); }
+    return toast(r.error, true);
+  }
   toast(r.message);
   showCust(r.customer);
 });
@@ -314,23 +404,104 @@ document.addEventListener('click', async e => {
 $('bClear').onclick = () => { cur=null; $('cust').classList.add('hidden'); window.scrollTo({top:0,behavior:'smooth'}); };
 
 /* ---------- الإدارة ---------- */
+function showAdminLogin(msg){
+  $('adminLogin').classList.remove('hidden'); $('adminBody').classList.add('hidden');
+  $('aPin').value=''; $('eAdmin').textContent = msg || '';
+}
+
 $('bAdmin').onclick = () => busy($('bAdmin'), async () => {
   $('eAdmin').textContent='';
   const pin = digits($('aPin').value);
-  const r = await mqApi({ action:'adminStats', adminPin:pin });
-  if (!r.ok) return $('eAdmin').textContent = r.error;
-  ADMIN = pin; $('adminLogin').classList.add('hidden'); $('adminBody').classList.remove('hidden');
-  $('sTotal').textContent = r.total; $('sNew').textContent = r.newWeek; $('sToday').textContent = r.visitsToday; $('sPts').textContent = r.pointsMembers;
-  $('sBdays').innerHTML = r.birthdays.length ? r.birthdays.map(b => '<div class="rw"><span>'+esc(b.name)+'</span><b>'+b.date.split('-').reverse().join('/')+(b.used?' · استخدمها':'')+'</b></div>').join('') : 'ماكو أعياد ميلاد قريبة';
+  if (pin.length < 4) return $('eAdmin').textContent='اكتب رمزك';
+  const r = await api({ action:'elevate', pin });
+  $('aPin').value='';
+  if (!r.ok) { if (handleAuthErr(r)) return; return $('eAdmin').textContent = r.error; }
+  await loadAdmin();
 });
-$('bSend').onclick = async () => {
+
+async function loadAdmin(){
+  const r = await api({ action:'adminStats' });
+  if (!r.ok) { if (handleAuthErr(r)) return; return $('eAdmin').textContent = r.error; }
+  $('adminLogin').classList.add('hidden'); $('adminBody').classList.remove('hidden');
+  $('sTotal').textContent = Number(r.total)||0; $('sNew').textContent = Number(r.newWeek)||0;
+  $('sToday').textContent = Number(r.visitsToday)||0; $('sPts').textContent = Number(r.pointsMembers)||0;
+  const bd = $('sBdays'); bd.textContent='';
+  const list = Array.isArray(r.birthdays) ? r.birthdays : [];
+  if (!list.length) bd.textContent = 'ماكو أعياد ميلاد قريبة';
+  list.forEach(b => {
+    const row = el('div',{class:'rw'});
+    row.appendChild(el('span',null,b.name));
+    row.appendChild(el('b',null,String(b.date||'').split('-').reverse().join('/')+(b.used?' · استخدمها':'')));
+    bd.appendChild(row);
+  });
+  await loadEmployees();
+}
+
+$('bSend').onclick = () => busy($('bSend'), async () => {
   $('eSend').textContent='';
   const title = $('nTitle').value.trim(), body = $('nBody').value.trim();
   if (!title || !body) return $('eSend').textContent='اكتب العنوان والنص';
   if (!confirm('راح يوصل الإشعار لكل المشتركين. متأكد؟')) return;
-  const r = await busy($('bSend'), () => mqApi({ action:'broadcast', adminPin:ADMIN, title, body }));
-  if (r.ok) { toast(r.message); $('nTitle').value=''; $('nBody').value=''; } else $('eSend').textContent = r.error;
-};
+  const r = await api({ action:'broadcast', title, body });
+  if (r.ok) { toast(r.message); $('nTitle').value=''; $('nBody').value=''; }
+  else if (!handleAuthErr(r)) $('eSend').textContent = r.error;
+});
+
+/* ---------- إدارة الموظفين ---------- */
+async function loadEmployees(){
+  const r = await api({ action:'listEmployees' });
+  const box = $('empList'); box.textContent='';
+  if (!r.ok) { if (!handleAuthErr(r)) box.textContent = r.error; return; }
+  (r.employees||[]).forEach(emp => {
+    const row = el('div',{class:'emp'});
+    const info = el('div');
+    info.appendChild(el('b',null,emp.name));
+    info.appendChild(el('div',{class:'muted',style:'font-size:12px'}, emp.id+' · '+(emp.role==='admin'?'مدير':'كاشير')+' · '+(emp.status==='active'?'فعّال':'موقوف')));
+    row.appendChild(info);
+    const ac = el('div',{class:'ac'});
+    if (emp.id !== r.me) {
+      ac.appendChild(el('button',{class:'btn sm ghost','data-emp':emp.id,'data-do':'status','data-val':emp.status==='active'?'disabled':'active'}, emp.status==='active'?'إيقاف':'تفعيل'));
+      ac.appendChild(el('button',{class:'btn sm ghost','data-emp':emp.id,'data-do':'role','data-val':emp.role==='admin'?'cashier':'admin'}, emp.role==='admin'?'خلّيه كاشير':'خلّيه مدير'));
+    }
+    ac.appendChild(el('button',{class:'btn sm ghost','data-emp':emp.id,'data-do':'pin'}, 'رمز جديد'));
+    row.appendChild(ac);
+    box.appendChild(row);
+  });
+}
+
+$('empList').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-emp]');
+  if (!b || b.dataset.busy) return;
+  const id = b.dataset.emp, what = b.dataset.do;
+  let req;
+  if (what === 'pin') {
+    const pin = digits(prompt('الرمز الجديد للموظف '+id+' (6 إلى 8 أرقام):') || '');
+    if (!pin) return;
+    req = { action:'resetEmployeePin', empId:id, pin };
+  } else {
+    if (!confirm('متأكد من التغيير؟ راح تنتهي جلسات هذا الموظف.')) return;
+    req = { action:'updateEmployee', empId:id };
+    req[what] = b.dataset.val;
+  }
+  const r = await busy(b, () => api(req));
+  if (r.code === 'BUSY_UI') return;
+  if (!r.ok) { if (!handleAuthErr(r)) toast(r.error, true); return; }
+  toast(r.message);
+  if (r.self) return relogin('تغيّر رمزك. سجّل دخول بالرمز الجديد.');
+  loadEmployees();
+});
+
+$('bAddEmp').onclick = () => busy($('bAddEmp'), async () => {
+  $('eEmp').textContent='';
+  const name = $('nEmpName').value.trim(), role = $('nEmpRole').value, pin = digits($('nEmpPin').value);
+  if (name.length < 2) return $('eEmp').textContent='اكتب اسم الموظف';
+  if (!/^\d{6,8}$/.test(pin)) return $('eEmp').textContent='الرمز لازم يكون من 6 إلى 8 أرقام';
+  const r = await api({ action:'addEmployee', name, role, pin });
+  $('nEmpPin').value='';
+  if (!r.ok) { if (!handleAuthErr(r)) $('eEmp').textContent = r.error; return; }
+  toast(r.message); $('nEmpName').value='';
+  loadEmployees();
+});
 
 autoLogin();
 </script>
