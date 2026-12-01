@@ -17,6 +17,11 @@
 <link rel="stylesheet" href="style.css">
 <script src="lib/qrcode.js"></script>
 <script src="config.js"></script>
+<style>
+  .bd{display:flex;gap:8px}
+  .bd select{flex:1;min-width:0}
+  #cBirth{direction:rtl!important}
+</style>
 </head>
 <body>
 <header class="top">
@@ -40,8 +45,8 @@
       <input id="rName" autocomplete="name" maxlength="40" placeholder="اسمك الكامل">
       <label for="rPhone">رقم الهاتف</label>
       <input id="rPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="07xxxxxxxxx" maxlength="14">
-      <label for="rBirth">تاريخ الميلاد</label>
-      <input id="rBirth" type="date">
+      <label>عيد ميلادك (اليوم والشهر)</label>
+      <div class="bd" id="rBirth"><select class="bdD" aria-label="اليوم"></select><select class="bdM" aria-label="الشهر"></select></div>
       <div class="check">
         <input type="checkbox" id="rConsent" checked>
         <span>أوافق يوصلني من الملتقى إشعارات بالعروض وهدية عيد الميلاد</span>
@@ -56,12 +61,12 @@
   <!-- الاسترجاع -->
   <section class="sheet hidden" id="vRestore">
     <h1>استرجاع البطاقة</h1>
-    <p class="sub">اكتب الرقم وتاريخ الميلاد اللي سجلت بيهم.</p>
+    <p class="sub">اكتب رقمك ويوم وشهر ميلادك اللي سجلت بيهم.</p>
     <form id="fRes" novalidate>
       <label for="sPhone">رقم الهاتف</label>
       <input id="sPhone" type="tel" inputmode="numeric" placeholder="07xxxxxxxxx" maxlength="14">
-      <label for="sBirth">تاريخ الميلاد</label>
-      <input id="sBirth" type="date">
+      <label>عيد ميلادك (اليوم والشهر)</label>
+      <div class="bd" id="sBirth"><select class="bdD" aria-label="اليوم"></select><select class="bdM" aria-label="الشهر"></select></div>
       <div class="ts" id="tsRes" style="margin-top:12px"></div>
       <button class="btn dark" type="submit" id="bRes">استرجع بطاقتي</button>
       <div class="err" id="eRes"></div>
@@ -113,11 +118,11 @@
     <div class="sheet section" style="margin-top:18px">
       <div class="rw"><span>المشروب اللي تحبه</span><b id="cFav">—</b></div>
       <div class="rw"><span>عدد زياراتك</span><b id="cVisits">0</b></div>
-      <div class="rw"><span>تاريخ ميلادك</span><b id="cBirth" style="direction:ltr"></b></div>
+      <div class="rw"><span>عيد ميلادك</span><b id="cBirth" style="direction:ltr"></b></div>
       <div id="cEditBirth" class="hidden">
-        <button class="link" onclick="toggleEdit()">تصحيح تاريخ الميلاد (مرة وحدة فقط)</button>
+        <button class="link" onclick="toggleEdit()">تصحيح عيد الميلاد (مرة وحدة فقط)</button>
         <div id="editBox" class="hidden">
-          <input id="eBirth" type="date">
+          <div class="bd" id="eBirth"><select class="bdD" aria-label="اليوم"></select><select class="bdM" aria-label="الشهر"></select></div>
           <button class="btn sm dark" onclick="saveBirth()">احفظ</button>
           <div class="err" id="eEdit"></div>
         </div>
@@ -161,16 +166,47 @@ if (CFG.TURNSTILE_SITEKEY) {
 function tsToken(k){ try { return TS[k] != null && window.turnstile ? (turnstile.getResponse(TS[k]) || '') : ''; } catch(e){ return ''; } }
 function tsReset(k){ try { if (TS[k] != null && window.turnstile) turnstile.reset(TS[k]); } catch(e){} }
 function tsMissing(k){ return !!CFG.TURNSTILE_SITEKEY && !tsToken(k); }
-const today = new Date().toISOString().slice(0,10);
-['rBirth','sBirth','eBirth'].forEach(id => $(id).max = today);
+/* ---------- عيد الميلاد: يوم + شهر فقط ---------- */
+const MONTHS = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const DIM = [31,29,31,30,31,30,31,31,30,31,30,31];
+function bdInit(id){
+  const box = $(id), d = box.querySelector('.bdD'), m = box.querySelector('.bdM');
+  d.appendChild(new Option('اليوم', '')); m.appendChild(new Option('الشهر', ''));
+  for (let i = 1; i <= 31; i++) d.appendChild(new Option(String(i), String(i).padStart(2,'0')));
+  MONTHS.forEach((n, i) => m.appendChild(new Option((i+1) + ' - ' + n, String(i+1).padStart(2,'0'))));
+  // نخفي الأيام اللي ما موجودة بالشهر المختار
+  m.onchange = () => {
+    const max = m.value ? DIM[+m.value - 1] : 31;
+    Array.from(d.options).forEach(o => { if (o.value) o.hidden = o.disabled = +o.value > max; });
+    if (d.value && +d.value > max) d.value = '';
+  };
+}
+// يرجّع "MM-dd" أو فارغ إذا ناقص أو غير صالح
+function bdGet(id){
+  const box = $(id), d = box.querySelector('.bdD').value, m = box.querySelector('.bdM').value;
+  if (!d || !m || +d > DIM[+m - 1]) return '';
+  return m + '-' + d;
+}
+function bdSet(id, v){
+  const md = /^\d{4}-\d{2}-\d{2}$/.test(v||'') ? v.slice(5) : (/^\d{2}-\d{2}$/.test(v||'') ? v : '');
+  const box = $(id);
+  box.querySelector('.bdM').value = md ? md.slice(0,2) : '';
+  box.querySelector('.bdM').onchange();
+  box.querySelector('.bdD').value = md ? md.slice(3) : '';
+}
+function fmtBirth(v){
+  const md = /^\d{4}-\d{2}-\d{2}$/.test(v||'') ? v.slice(5) : (/^\d{2}-\d{2}$/.test(v||'') ? v : '');
+  return md ? (+md.slice(3)) + ' ' + MONTHS[+md.slice(0,2) - 1] : '';
+}
+['rBirth','sBirth','eBirth'].forEach(bdInit);
 
 /* ---------- التسجيل والاسترجاع ---------- */
 $('fReg').onsubmit = async e => {
   e.preventDefault(); $('eReg').textContent='';
-  const d = { action:'register', name:$('rName').value.trim(), phone:digits($('rPhone').value), birth:$('rBirth').value, consent:$('rConsent').checked };
+  const d = { action:'register', name:$('rName').value.trim(), phone:digits($('rPhone').value), birth:bdGet('rBirth'), consent:$('rConsent').checked };
   if (d.name.length < 2) return $('eReg').textContent='اكتب اسمك';
   if (!/^0?7\d{9}$/.test(d.phone.replace(/\D/g,'').replace(/^964/,''))) return $('eReg').textContent='رقم الهاتف غير صحيح';
-  if (!d.birth) return $('eReg').textContent='اختار تاريخ ميلادك';
+  if (!d.birth) return $('eReg').textContent='اختار يوم وشهر ميلادك';
   if ($('bReg').disabled) return;
   if (tsMissing('reg')) return $('eReg').textContent='كمّل تحقق الأمان أولاً';
   d.turnstile = tsToken('reg');
@@ -179,16 +215,16 @@ $('fReg').onsubmit = async e => {
   busy($('bReg'), false);
   tsReset('reg');
   if (r.ok) { saveToken(r.token); render(r.card); toast('أهلاً بيك بالملتقى، بطاقتك جاهزة'); }
-  else if (r.code === 'EXISTS') { $('sPhone').value=$('rPhone').value; $('sBirth').value=$('rBirth').value; show('vRestore'); $('eRes').textContent=r.error; }
+  else if (r.code === 'EXISTS') { $('sPhone').value=$('rPhone').value; bdSet('sBirth', bdGet('rBirth')); show('vRestore'); $('eRes').textContent=r.error; }
   else $('eReg').textContent = r.error;
 };
 
 $('fRes').onsubmit = async e => {
   e.preventDefault(); $('eRes').textContent='';
   if ($('bRes').disabled) return;
-  const phone = digits($('sPhone').value).replace(/\D/g,''), birth = $('sBirth').value;
+  const phone = digits($('sPhone').value).replace(/\D/g,''), birth = bdGet('sBirth');
   if (!/^(964|0)?7\d{9}$/.test(phone)) return $('eRes').textContent='رقم الهاتف غير صحيح';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) return $('eRes').textContent='اختار تاريخ ميلادك';
+  if (!birth) return $('eRes').textContent='اختار يوم وشهر ميلادك';
   if (tsMissing('res')) return $('eRes').textContent='كمّل تحقق الأمان أولاً';
   busy($('bRes'), true);
   const r = await mqApi({ action:'restore', phone, birth, turnstile: tsToken('res') });
@@ -224,7 +260,7 @@ function render(c){
   $('cLvl').textContent = c.phase === 'points' ? 'عضو نقاط' : 'بطاقة الأختام';
   $('cFav').textContent = c.fav || '—';
   $('cVisits').textContent = num(c.visits);
-  $('cBirth').textContent = c.birth || '';
+  $('cBirth').textContent = fmtBirth(c.birth);
   $('cEditBirth').classList.toggle('hidden', !c.canEditBirth);
 
   // الأختام
@@ -288,11 +324,11 @@ function days(n){ return n===1?'يوم واحد':n===2?'يومين':n<=10?n+' أ
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
 
 /* ---------- تعديل الميلاد ---------- */
-function toggleEdit(){ $('editBox').classList.toggle('hidden'); $('eBirth').value = card.birth; }
+function toggleEdit(){ $('editBox').classList.toggle('hidden'); bdSet('eBirth', card.birth); }
 async function saveBirth(){
-  const v = $('eBirth').value;
-  if (!v || v === card.birth) return $('eEdit').textContent='اختار التاريخ الصحيح';
-  if (!confirm('التعديل مسموح مرة وحدة فقط. متأكد إن '+v+' هو تاريخ ميلادك؟')) return;
+  const v = bdGet('eBirth');
+  if (!v || v === card.birth || v === String(card.birth||'').slice(5)) return $('eEdit').textContent='اختار اليوم والشهر الصحيح';
+  if (!confirm('التعديل مسموح مرة وحدة فقط. متأكد إن '+fmtBirth(v)+' هو عيد ميلادك؟')) return;
   const btn = document.querySelector('#editBox .btn');
   if (btn.disabled) return;
   busy(btn, true);
